@@ -94,7 +94,7 @@
               <i class="bi bi-envelope-check-fill"></i>Gmail SMTP Connected
             </span>
           {% else %}
-            <span class="smtp-pill smtp-pill-missing" title="Configure MAIL_USERNAME and MAIL_PASSWORD in .env">
+            <span class="smtp-pill smtp-pill-missing" title="Configure SMTP_USERNAME and SMTP_PASSWORD in .env">
               <i class="bi bi-envelope-exclamation-fill"></i>Configure .env for Gmail SMTP
             </span>
           {% endif %}
@@ -107,6 +107,12 @@
             <i class="bi bi-person-plus-fill me-1"></i>Add New Student
           </button>
         {% elif active_tab == 'emails' %}
+          <form action="{{ url_for('admin_test_email') }}" method="POST" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-primary fw-semibold">
+              <i class="bi bi-send-check me-1"></i>Test Email
+            </button>
+          </form>
           <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Failed') }}" class="btn btn-sm btn-outline-danger fw-semibold">
             <i class="bi bi-exclamation-circle me-1"></i>Failed ({{ counts.failed_emails }})
           </a>
@@ -700,9 +706,16 @@
         <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
           <div>
             <h6 class="fw-bold mb-0">Email History ({{ email_logs|length }} records)</h6>
-            <small class="text-muted">Tracks automatic registration confirmations, resolution thank-you emails, and manual admin replies.</small>
+            <small class="text-muted">Tracks automatic registration confirmations, resolution thank-you emails, manual replies, and SMTP tests.</small>
           </div>
-          <div class="d-flex gap-2">
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <form action="{{ url_for('admin_test_email') }}" method="POST" class="d-flex gap-2 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="email" name="test_recipient" class="form-control form-control-sm" placeholder="Recipient email (optional)" style="min-width: 210px;">
+              <button type="submit" class="btn btn-sm btn-outline-primary text-nowrap fw-semibold">
+                <i class="bi bi-send-check me-1"></i>Send Test Email
+              </button>
+            </form>
             <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="btn btn-sm {% if not email_status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
             <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Sent') }}" class="btn btn-sm {% if email_status_filter == 'Sent' %}btn-success{% else %}btn-outline-success{% endif %}">Sent</a>
             <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Failed') }}" class="btn btn-sm {% if email_status_filter == 'Failed' %}btn-danger{% else %}btn-outline-danger{% endif %}">Failed ({{ counts.failed_emails }})</a>

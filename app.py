@@ -216,9 +216,14 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 # ---------------------------------------------------------------------------
 def get_db() -> sqlite3.Connection:
     if "db" not in g:
-        conn = sqlite3.connect(app.config["DATABASE"], detect_types=sqlite3.PARSE_DECLTYPES)
+        conn = sqlite3.connect(
+            app.config["DATABASE"],
+            detect_types=sqlite3.PARSE_DECLTYPES,
+            timeout=15.0,
+        )
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 15000")
         g.db = conn
     return g.db
 
@@ -406,15 +411,32 @@ def init_db() -> None:
 # ---------------------------------------------------------------------------
 def get_mail_config() -> dict[str, Any]:
     """Read Gmail SMTP configuration dynamically from environment variables."""
-    server = os.environ.get("MAIL_SERVER", "smtp.gmail.com").strip() or "smtp.gmail.com"
+    server = (
+        os.environ.get("SMTP_HOST") or os.environ.get("MAIL_SERVER") or "smtp.gmail.com"
+    ).strip() or "smtp.gmail.com"
+    raw_port = (os.environ.get("SMTP_PORT") or os.environ.get("MAIL_PORT") or "587").strip()
     try:
-        port = int(os.environ.get("MAIL_PORT", "587").strip() or "587")
+        port = int(raw_port or "587")
     except ValueError:
         port = 587
-    use_tls = os.environ.get("MAIL_USE_TLS", "true").strip().lower() not in {"false", "0", "no"}
-    username = os.environ.get("MAIL_USERNAME", "").strip()
-    password = os.environ.get("MAIL_PASSWORD", "").strip()
-    admin_email = os.environ.get("ADMIN_EMAIL", "").strip() or username
+    security = os.environ.get("SMTP_SECURITY", "").strip().upper()
+    if security:
+        use_tls = security in {"TLS", "STARTTLS", "TRUE", "1"}
+    else:
+        use_tls = os.environ.get("MAIL_USE_TLS", "true").strip().lower() not in {"false", "0", "no"}
+
+    username = (os.environ.get("SMTP_USERNAME") or os.environ.get("MAIL_USERNAME") or "").strip()
+    raw_password = os.environ.get("SMTP_PASSWORD") or os.environ.get("MAIL_PASSWORD") or ""
+    # Strip spaces so 16-char Gmail App Passwords pasted in 4-char groups work seamlessly
+    password = "".join(raw_password.split())
+    admin_email = (os.environ.get("ADMIN_EMAIL") or username).strip()
+    if admin_email.lower() == "your-admin-email@gmail.com":
+        admin_email = username if username.lower() != "your-gmail@gmail.com" else ""
+
+    placeholder_user = username.lower() in {"", "your-gmail@gmail.com", "your-college-email@gmail.com"}
+    placeholder_pass = password.lower() in {"", "your-16-char-app-password"}
+    configured = not placeholder_user and not placeholder_pass
+
     sender_name = (
         os.environ.get("MAIL_SENDER_NAME", "Muthayammal College of Arts and Science").strip()
         or "Muthayammal College of Arts and Science"
@@ -427,7 +449,7 @@ def get_mail_config() -> dict[str, Any]:
         "password": password,
         "admin_email": admin_email,
         "sender_name": sender_name,
-        "configured": bool(username and password),
+        "configured": configured,
     }
 
 
@@ -510,7 +532,7 @@ def _smtp_send(recipient_email: str, subject: str, body: str) -> tuple[bool, str
     if not cfg["configured"]:
         return (
             False,
-            "Gmail SMTP is not configured. Set MAIL_USERNAME and MAIL_PASSWORD in .env.",
+            "Gmail SMTP is not configured. Set SMTP_USERNAME and your 16-character SMTP_PASSWORD in .env.",
         )
 
     clean_recipient = (recipient_email or "").strip().lower()
@@ -539,7 +561,7 @@ def _smtp_send(recipient_email: str, subject: str, body: str) -> tuple[bool, str
     except smtplib.SMTPAuthenticationError:
         return (
             False,
-            "Gmail authentication failed. Verify MAIL_USERNAME and your 16-character Gmail App Password.",
+            "Gmail authentication failed. Verify SMTP_USERNAME and your 16-character Gmail App Password (SMTP_PASSWORD).",
         )
     except smtplib.SMTPRecipientsRefused:
         return False, "Recipient email address was rejected by the SMTP server."
@@ -1969,7 +1991,8 @@ def admin_reply_complaint_email(complaint_db_id: int) -> Any:
     row = db.execute(
         """
         SELECT c.id, c.complaint_id, c.student_id, c.subject, c.status, c.resolved_at,
-               s.student_name, COALESCE(NULLIF(c.student_email, ''), s.email) AS student_email
+               s.student_name, s.student_id AS student_code,
+               COALESCE(NULLIF(c.student_email, ''), s.email) AS student_email
         FROM complaints c
         JOIN students s ON s.id = c.student_id
         WHERE c.id = ?
@@ -1982,12 +2005,14 @@ def admin_reply_complaint_email(complaint_db_id: int) -> Any:
 
     formatted_body = (
         f"Dear {row['student_name']},\n\n"
-        f"{reply_message}\n\n"
+        f"Student Name: {row['student_name']}\n"
+        f"Student ID: {row['student_code']}\n"
         f"Complaint ID: {row['complaint_id']}\n"
         f"Complaint Subject: {row['subject']}\n"
         f"Current Status: {row['status']}\n\n"
+        f"Admin Reply:\n{reply_message}\n\n"
         "Regards,\n"
-        "College Administration Team."
+        "Muthayammal College of Arts and Science — Administration Team"
     )
 
     sent_ok, mail_err = send_and_log_email(
@@ -2006,6 +2031,54 @@ def admin_reply_complaint_email(complaint_db_id: int) -> Any:
         flash(f"Manual reply sent via Gmail to {row['student_email']}.", "success")
     else:
         flash(f"Failed to send Gmail reply: {mail_err} Logged in Email History for retry.", "danger")
+    return redirect(url_for("admin_dashboard", tab="emails"))
+
+
+@app.route("/admin/emails/test", methods=["POST"])
+@admin_required
+def admin_test_email() -> Any:
+    """Send a live Gmail SMTP test email and report connection/delivery status."""
+    cfg = get_mail_config()
+    target_email = (request.form.get("test_recipient") or cfg.get("admin_email") or cfg.get("username") or "").strip().lower()
+    if not target_email or not EMAIL_RE.match(target_email):
+        flash(
+            "Please enter a valid recipient email or configure ADMIN_EMAIL / SMTP_USERNAME in .env.",
+            "danger",
+        )
+        return redirect(url_for("admin_dashboard", tab="emails"))
+
+    subject = "MCAS Digital Complaint System — Gmail SMTP Test"
+    body = (
+        "Hello Administrator,\n\n"
+        "This is a test email from the Muthayammal College of Arts and Science (MCAS) "
+        "Digital Complaint Management System.\n\n"
+        f"SMTP Host: {cfg['server']}:{cfg['port']} (TLS: {cfg['use_tls']})\n"
+        f"Sender: {cfg['username']}\n"
+        f"Timestamp (UTC): {utc_now_str()}\n\n"
+        "Your Gmail SMTP configuration is working correctly."
+    )
+    db = get_db()
+    sent_ok, mail_err = send_and_log_email(
+        db,
+        complaint_db_id=None,
+        complaint_id="SMTP-TEST",
+        student_db_id=None,
+        student_name="Administrator (SMTP Test)",
+        recipient_email=target_email,
+        subject=subject,
+        body=body,
+        email_type="SMTP Test Email",
+    )
+    if sent_ok:
+        flash(
+            f"SMTP connection successful! Test email delivered to {target_email}.",
+            "success",
+        )
+    else:
+        flash(
+            f"SMTP test failed: {mail_err}",
+            "danger",
+        )
     return redirect(url_for("admin_dashboard", tab="emails"))
 
 
@@ -2125,7 +2198,8 @@ def file_too_large(_err: Any) -> Any:
 
 
 @app.errorhandler(500)
-def server_error(_err: Any) -> Any:
+def server_error(err: Any) -> Any:
+    app.logger.exception("Unhandled 500 Internal Server Error on %s: %s", request.path, err)
     return (
         render_template(
             "error.html",
