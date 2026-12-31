@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Admin Login — {{ college_name }}{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 col-xl-8">
+        <div class="auth-card row g-0 fade-in-up">
+          <div class="col-md-5 auth-side-panel admin-auth-panel">
+            <div>
+              <img src="{{ url_for('static', filename='img/college-logo.svg') }}" alt="{{ college_short }} Logo" width="54" height="54" class="mb-3">
+              <div class="small text-warning fw-bold text-uppercase mb-1">{{ college_name }}</div>
+              <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-3 small fw-semibold" style="background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.2);">
+                <i class="bi bi-shield-lock-fill text-warning"></i> Restricted Access
+              </div>
+              <h3 class="text-white mb-3">Administrator Control Portal</h3>
+              <p class="small text-white-50 mb-4">
+                Authorized college grievance officers only. Sign in to review student complaints, inspect uploaded photographs, update statuses, and manage records.
+              </p>
+              <ul class="list-unstyled small d-flex flex-column gap-2 text-white-50">
+                <li><i class="bi bi-check2 text-info me-2"></i>Hashed credential verification</li>
+                <li><i class="bi bi-check2 text-info me-2"></i>Protected session &amp; CSRF security</li>
+                <li><i class="bi bi-check2 text-info me-2"></i>Full complaint &amp; student management</li>
+              </ul>
+            </div>
+            <div class="pt-4 mt-4 border-top border-light border-opacity-25 small">
+              Are you a student?
+              <a href="{{ url_for('login') }}" class="text-white fw-bold text-decoration-underline ms-1">Student Login</a>
+            </div>
+          </div>
+
+          <div class="col-md-7 p-4 p-md-5">
+            <div class="d-flex align-items-center gap-2 mb-3">
+              <div class="icon-box icon-box-blue" style="width: 44px; height: 44px;">
+                <i class="bi bi-person-gear"></i>
+              </div>
+              <div>
+                <h4 class="mb-0">Admin Sign In</h4>
+                <p class="text-muted small mb-0">Enter your administrator username and password</p>
+              </div>
+            </div>
+
+            <form action="{{ url_for('admin_login') }}" method="POST" class="needs-validation mt-4" novalidate>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+              <div class="mb-3">
+                <label for="adminUsername" class="form-label">Admin Username</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-shield-check"></i></span>
+                  <input type="text" class="form-control" id="adminUsername" name="username" placeholder="Enter admin username" value="{{ username or '' }}" required autofocus>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <label for="adminPassword" class="form-label">Admin Password</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-key"></i></span>
+                  <input type="password" class="form-control" id="adminPassword" name="password" placeholder="Enter admin password" required>
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="adminPassword" aria-label="Show password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="d-grid mt-4">
+                <button type="submit" class="btn btn-brand btn-lg">
+                  <i class="bi bi-shield-lock me-2"></i>Sign In as Administrator
+                </button>
+              </div>
+            </form>
+
+            <div class="alert alert-light border small text-muted mt-4 mb-0">
+              <i class="bi bi-info-circle me-1"></i>
+              Initial administrator credentials are configured securely via environment variables or the Flask CLI. Refer to <code>README.md</code> for setup and password rotation instructions.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

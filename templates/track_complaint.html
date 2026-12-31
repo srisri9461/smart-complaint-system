@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Track Complaint — {{ college_name }}{% endblock %}
+
+{% block content %}
+<section class="page-banner">
+  <div class="container">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+      <div>
+        <div class="small text-white-50 fw-semibold mb-1">
+          <i class="bi bi-geo-alt me-1"></i>Real-Time Status Tracker
+        </div>
+        <h2 class="mb-1">Track Your Complaint</h2>
+        <p class="mb-0 text-white-50 small">Enter your unique Complaint ID to view progress timeline, uploaded photo, and admin remarks.</p>
+      </div>
+      {% if is_admin_viewer %}
+        <a href="{{ url_for('admin_dashboard', tab='complaints') }}" class="btn btn-outline-light btn-sm fw-semibold align-self-start align-self-md-auto">
+          <i class="bi bi-arrow-left me-1"></i>Back to Admin Dashboard
+        </a>
+      {% else %}
+        <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-light btn-sm fw-semibold align-self-start align-self-md-auto">
+          <i class="bi bi-arrow-left me-1"></i>Back to Dashboard
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="container pb-5">
+  <!-- Search Box -->
+  <div class="surface-card p-4 mb-4 fade-in-up">
+    <form action="{{ url_for('track_complaint') }}" method="GET" class="row g-3 align-items-end">
+      <div class="col-md-9">
+        <label for="trackInput" class="form-label">Enter Complaint ID</label>
+        <div class="input-group input-group-lg">
+          <span class="input-group-text bg-light text-primary"><i class="bi bi-search"></i></span>
+          <input type="text" class="form-control text-uppercase" id="trackInput" name="complaint_id" placeholder="e.g. CMP-2026-A1B2C3" value="{{ query_id }}" required autofocus>
+        </div>
+      </div>
+      <div class="col-md-3 d-grid">
+        <button type="submit" class="btn btn-brand btn-lg">
+          <i class="bi bi-radar me-2"></i>Track Status
+        </button>
+      </div>
+    </form>
+
+    {% if my_recent_ids %}
+      <div class="mt-3 pt-3 border-top">
+        <span class="small text-muted fw-semibold me-2">Your recent complaints:</span>
+        <div class="d-inline-flex flex-wrap gap-2 mt-1 mt-md-0">
+          {% for item in my_recent_ids %}
+            <a href="{{ url_for('track_complaint', complaint_id=item.complaint_id) }}" class="badge text-decoration-none bg-light text-primary border px-2 py-2">
+              <i class="bi bi-hash"></i>{{ item.complaint_id }}
+              <span class="text-muted ms-1">({{ item.status }})</span>
+            </a>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Not Found / Access Denied Notice -->
+  {% if not_found_message %}
+    <div class="surface-card p-5 text-center fade-in-up">
+      <div class="icon-box icon-box-rose mx-auto mb-3" style="width: 60px; height: 60px; font-size: 1.6rem;">
+        <i class="bi bi-shield-exclamation"></i>
+      </div>
+      <h5>Complaint Not Accessible</h5>
+      <p class="text-muted mb-0">{{ not_found_message }}</p>
+    </div>
+  {% endif %}
+
+  <!-- Complaint Details & Timeline -->
+  {% if complaint %}
+    <div class="surface-card overflow-hidden fade-in-up">
+      <!-- Header -->
+      <div class="p-4 border-bottom bg-light d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="complaint-id-chip fs-6">{{ complaint.complaint_id }}</span>
+            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" data-copy-text="{{ complaint.complaint_id }}">
+              <i class="bi bi-clipboard me-1"></i>Copy ID
+            </button>
+            <span class="status-badge {{ status_badge_map.get(complaint.status, 'status-submitted') }}">
+              {{ complaint.status }}
+            </span>
+          </div>
+          <h4 class="mb-0 mt-2">{{ complaint.subject }}</h4>
+        </div>
+        <div class="text-md-end small text-muted">
+          <div><strong>Submitted:</strong> {{ complaint.created_at|fmt_dt }}</div>
+          <div><strong>Last Updated:</strong> {{ complaint.updated_at|fmt_dt }}</div>
+        </div>
+      </div>
+
+      <!-- Visual Status Timeline -->
+      <div class="p-4 border-bottom">
+        <h6 class="fw-bold text-dark mb-3">
+          <i class="bi bi-diagram-3 text-primary me-2"></i>Complaint Progress Timeline
+        </h6>
+
+        {% if complaint.status == 'Rejected' %}
+          <div class="alert alert-danger border-0 d-flex align-items-center gap-3 mb-0">
+            <i class="bi bi-x-circle-fill fs-2"></i>
+            <div>
+              <div class="fw-bold">Complaint Status: Rejected</div>
+              <div class="small">
+                This complaint was reviewed and rejected by the administration. Please review the official remarks below for the reason or further guidance.
+              </div>
+            </div>
+          </div>
+        {% else %}
+          <div class="status-timeline">
+            {% for step in timeline_steps %}
+              {% set idx = loop.index0 %}
+              {% set step_class = '' %}
+              {% if idx < current_step_index %}
+                {% set step_class = 'completed' %}
+              {% elif idx == current_step_index %}
+                {% set step_class = 'current' %}
+              {% endif %}
+              <div class="timeline-step {{ step_class }}">
+                <div class="timeline-dot">
+                  {% if idx < current_step_index %}
+                    <i class="bi bi-check-lg"></i>
+                  {% elif idx == 0 %}
+                    <i class="bi bi-send"></i>
+                  {% elif idx == 1 %}
+                    <i class="bi bi-hourglass-split"></i>
+                  {% elif idx == 2 %}
+                    <i class="bi bi-gear-wide-connected"></i>
+                  {% else %}
+                    <i class="bi bi-check2-circle"></i>
+                  {% endif %}
+                </div>
+                <div>
+                  <div class="timeline-label">{{ step.label }}</div>
+                  <div class="timeline-desc">{{ step.desc }}</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Information Body -->
+      <div class="p-4">
+        <div class="row g-4">
+          <div class="col-lg-7">
+            <h6 class="fw-bold text-dark mb-3">Complaint Details</h6>
+            <div class="row g-3 mb-4">
+              <div class="col-sm-6">
+                <div class="p-3 rounded-3 bg-light border h-100">
+                  <div class="small text-muted">Student Name</div>
+                  <div class="fw-bold text-dark">{{ complaint.student_name }}</div>
+                  <div class="small text-muted">{{ complaint.student_code }} &middot; {{ complaint.department }}</div>
+                </div>
+              </div>
+              <div class="col-sm-6">
+                <div class="p-3 rounded-3 bg-light border h-100">
+                  <div class="small text-muted">Complaint Category</div>
+                  <div class="fw-bold text-dark">
+                    <i class="bi {{ category_icons.get(complaint.category, 'bi-tag') }} text-primary me-1"></i>{{ complaint.category }}
+                  </div>
+                  <div class="small text-muted">Incident Date: {{ complaint.complaint_date|fmt_dt }}</div>
+                  {% if complaint.resolved_at %}
+                    <div class="small text-success fw-semibold mt-1"><i class="bi bi-check-circle me-1"></i>Resolved: {{ complaint.resolved_at|fmt_dt }}</div>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <div class="small text-muted fw-semibold mb-1">Description</div>
+              <div class="p-3 rounded-3 border bg-white" style="white-space: pre-wrap;">{{ complaint.description }}</div>
+            </div>
+
+            <div>
+              <div class="small text-muted fw-semibold mb-1">
+                <i class="bi bi-chat-left-quote text-primary me-1"></i>Official Admin Remarks
+              </div>
+              {% if complaint.admin_remarks %}
+                <div class="p-3 rounded-3 border border-primary border-opacity-25 bg-primary bg-opacity-10" style="white-space: pre-wrap;">{{ complaint.admin_remarks }}</div>
+              {% else %}
+                <div class="p-3 rounded-3 border bg-light text-muted fst-italic">
+                  No remarks posted yet. Administrators will update this section after reviewing your complaint.
+                </div>
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="col-lg-5">
+            <h6 class="fw-bold text-dark mb-3">Uploaded Photograph</h6>
+            {% if complaint.image_path %}
+              <div class="border rounded-3 p-2 bg-light text-center">
+                <img
+                  src="{{ url_for('serve_complaint_image', complaint_id=complaint.complaint_id) }}"
+                  alt="Complaint Evidence"
+                  class="img-fluid rounded"
+                  style="max-height: 320px; object-fit: contain; cursor: zoom-in;"
+                  data-enlarge-src="{{ url_for('serve_complaint_image', complaint_id=complaint.complaint_id) }}"
+                  data-enlarge-title="{{ complaint.complaint_id }} — {{ complaint.subject }}"
+                >
+                <div class="mt-2">
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-primary"
+                    data-enlarge-src="{{ url_for('serve_complaint_image', complaint_id=complaint.complaint_id) }}"
+                    data-enlarge-title="{{ complaint.complaint_id }} — {{ complaint.subject }}"
+                  >
+                    <i class="bi bi-arrows-fullscreen me-1"></i>Click to Enlarge
+                  </button>
+                </div>
+              </div>
+            {% else %}
+              <div class="border rounded-3 p-5 bg-light text-center text-muted">
+                <i class="bi bi-image fs-1 opacity-50 d-block mb-2"></i>
+                <div class="small">No photograph was attached to this complaint.</div>
+              </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  {% elif not not_found_message %}
+    <div class="surface-card p-5 text-center text-muted fade-in-up">
+      <i class="bi bi-search fs-1 text-primary opacity-50 d-block mb-2"></i>
+      <h5 class="text-dark">Enter a Complaint ID Above</h5>
+      <p class="small mb-0">Example format: <span class="complaint-id-chip">CMP-2026-A1B2C3</span></p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

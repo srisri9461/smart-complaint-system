@@ -1,0 +1,1083 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard — {{ college_name }}{% endblock %}
+{% block navbar_container %}-fluid px-lg-4{% endblock %}
+
+{% block content %}
+<div class="admin-layout">
+  <!-- Admin Sidebar -->
+  <aside class="admin-sidebar">
+    <div>
+      <div class="d-flex align-items-center gap-2 px-2 pb-3 mb-3 border-bottom border-light border-opacity-25">
+        <div class="bg-white bg-opacity-10 rounded-3 p-2">
+          <i class="bi bi-shield-lock-fill text-info fs-5"></i>
+        </div>
+        <div>
+          <div class="fw-bold small text-white">Admin Control Panel</div>
+          <div class="text-white-50" style="font-size: 0.72rem;">Signed in: {{ current_admin_username }}</div>
+        </div>
+      </div>
+
+      <nav class="admin-sidebar-nav">
+        <a href="{{ url_for('admin_dashboard', tab='overview') }}" class="sidebar-link {% if active_tab == 'overview' %}active{% endif %}">
+          <i class="bi bi-grid-1x2-fill"></i>
+          <span>Dashboard Overview</span>
+        </a>
+        <a href="{{ url_for('admin_dashboard', tab='complaints') }}" class="sidebar-link {% if active_tab == 'complaints' %}active{% endif %}">
+          <i class="bi bi-card-checklist"></i>
+          <span>All Complaints</span>
+          <span class="badge bg-white text-primary ms-auto">{{ counts.total }}</span>
+        </a>
+        <a href="{{ url_for('admin_dashboard', tab='resolved') }}" class="sidebar-link {% if active_tab == 'resolved' %}active{% endif %}">
+          <i class="bi bi-check-circle-fill"></i>
+          <span>Resolved Complaints</span>
+          <span class="badge bg-success ms-auto">{{ counts.resolved }}</span>
+        </a>
+        <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="sidebar-link {% if active_tab == 'emails' %}active{% endif %}">
+          <i class="bi bi-envelope-paper-fill"></i>
+          <span>Email History</span>
+          {% if counts.failed_emails > 0 %}
+            <span class="badge bg-danger ms-auto" title="{{ counts.failed_emails }} failed">{{ counts.failed_emails }}!</span>
+          {% else %}
+            <span class="badge bg-light bg-opacity-25 text-white ms-auto">{{ counts.emails }}</span>
+          {% endif %}
+        </a>
+        <a href="{{ url_for('admin_dashboard', tab='students') }}" class="sidebar-link {% if active_tab == 'students' %}active{% endif %}">
+          <i class="bi bi-people-fill"></i>
+          <span>Manage Students</span>
+          <span class="badge bg-light bg-opacity-25 text-white ms-auto">{{ counts.students }}</span>
+        </a>
+        <a href="{{ url_for('track_complaint') }}" class="sidebar-link">
+          <i class="bi bi-search"></i>
+          <span>Lookup by ID</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="pt-3 mt-3 border-top border-light border-opacity-25">
+      <div class="small mb-2 px-1">
+        {% if smtp_configured %}
+          <span class="text-info"><i class="bi bi-check-circle-fill me-1"></i>Gmail SMTP Ready</span>
+        {% else %}
+          <span class="text-warning"><i class="bi bi-exclamation-triangle-fill me-1"></i>SMTP Not Configured</span>
+        {% endif %}
+      </div>
+      <form action="{{ url_for('admin_logout') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-light btn-sm w-100 fw-semibold">
+          <i class="bi bi-box-arrow-right me-1"></i>Logout Admin
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Main Admin Workspace -->
+  <div class="admin-content">
+    <!-- Top Header -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h3 class="mb-0">
+            {% if active_tab == 'overview' %}
+              Dashboard Overview
+            {% elif active_tab == 'complaints' %}
+              Manage Complaints
+            {% elif active_tab == 'resolved' %}
+              Resolved Complaints
+            {% elif active_tab == 'emails' %}
+              Email History &amp; Delivery Log
+            {% else %}
+              Student Account Management
+            {% endif %}
+          </h3>
+          {% if smtp_configured %}
+            <span class="smtp-pill smtp-pill-ready">
+              <i class="bi bi-envelope-check-fill"></i>Gmail SMTP Connected
+            </span>
+          {% else %}
+            <span class="smtp-pill smtp-pill-missing" title="Configure MAIL_USERNAME and MAIL_PASSWORD in .env">
+              <i class="bi bi-envelope-exclamation-fill"></i>Configure .env for Gmail SMTP
+            </span>
+          {% endif %}
+        </div>
+        <p class="text-muted small mb-0">{{ college_name }} &middot; Grievance Redressal &amp; Gmail Notification System</p>
+      </div>
+      <div class="d-flex gap-2 flex-wrap">
+        {% if active_tab == 'students' %}
+          <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+            <i class="bi bi-person-plus-fill me-1"></i>Add New Student
+          </button>
+        {% elif active_tab == 'emails' %}
+          <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Failed') }}" class="btn btn-sm btn-outline-danger fw-semibold">
+            <i class="bi bi-exclamation-circle me-1"></i>Failed ({{ counts.failed_emails }})
+          </a>
+          <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="btn btn-sm btn-brand">
+            <i class="bi bi-envelope-open me-1"></i>All Emails ({{ counts.emails }})
+          </a>
+        {% else %}
+          <a href="{{ url_for('admin_dashboard', tab='complaints', status='Pending') }}" class="btn btn-sm text-white fw-semibold" style="background: #ea580c;">
+            <i class="bi bi-hourglass-split me-1"></i>Pending ({{ counts.pending_and_submitted }})
+          </a>
+          <a href="{{ url_for('admin_dashboard', tab='resolved') }}" class="btn btn-sm btn-resolve fw-semibold">
+            <i class="bi bi-check-circle me-1"></i>Resolved ({{ counts.resolved }})
+          </a>
+          <a href="{{ url_for('admin_dashboard', tab='complaints') }}" class="btn btn-sm btn-brand">
+            <i class="bi bi-list-check me-1"></i>All Complaints
+          </a>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 6 KPI Cards -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-slate">
+          <div class="kpi-label mb-1">Students</div>
+          <div class="kpi-value">{{ counts.students }}</div>
+          <div class="small text-muted mt-1">{{ counts.active_students }} active / {{ counts.inactive_students }} inactive</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card">
+          <div class="kpi-label mb-1">Total</div>
+          <div class="kpi-value">{{ counts.total }}</div>
+          <div class="small text-muted mt-1">Complaints</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-amber" style="border-left-color: #ea580c;">
+          <div class="kpi-label mb-1">Pending</div>
+          <div class="kpi-value" style="color: #c2410c;">{{ counts.pending_and_submitted }}</div>
+          <div class="small text-muted mt-1">Awaiting review</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-indigo" style="border-left-color: #2563eb;">
+          <div class="kpi-label mb-1">In Progress</div>
+          <div class="kpi-value" style="color: #1d4ed8;">{{ counts.in_progress }}</div>
+          <div class="small text-muted mt-1">Under action</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-emerald" style="border-left-color: #059669;">
+          <div class="kpi-label mb-1">Resolved</div>
+          <div class="kpi-value" style="color: #047857;">{{ counts.resolved }}</div>
+          <div class="small text-muted mt-1">Closed &amp; notified</div>
+        </div>
+      </div>
+      <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card kpi-rose" style="border-left-color: #dc2626;">
+          <div class="kpi-label mb-1">Rejected</div>
+          <div class="kpi-value" style="color: #b91c1c;">{{ counts.rejected }}</div>
+          <div class="small text-muted mt-1">Declined</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OVERVIEW TAB -->
+    {% if active_tab == 'overview' %}
+      <div class="row g-4 fade-in-up">
+        <div class="col-lg-5">
+          <div class="surface-card p-4 h-100">
+            <h6 class="fw-bold mb-3">
+              <i class="bi bi-bar-chart-fill text-primary me-2"></i>Complaints by Category
+            </h6>
+            <div class="d-flex flex-column gap-3">
+              {% for cat in categories %}
+                {% set cat_count = category_counts.get(cat, 0) %}
+                {% set pct = (cat_count / counts.total * 100)|round(1) if counts.total > 0 else 0 %}
+                <div>
+                  <div class="d-flex justify-content-between small mb-1">
+                    <span class="fw-semibold text-dark">
+                      <i class="bi {{ category_icons.get(cat, 'bi-tag') }} text-primary me-1"></i>{{ cat }}
+                    </span>
+                    <span class="text-muted">{{ cat_count }} ({{ pct }}%)</span>
+                  </div>
+                  <div class="progress" style="height: 8px; background: #e2e8f0;">
+                    <div class="progress-bar bg-primary" role="progressbar" style="width: 0%; transition: width 0.6s ease;" data-bar-width="{{ pct }}%"></div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-7">
+          <div class="surface-card p-4 mb-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-pie-chart-fill text-primary me-2"></i>Status Distribution</h6>
+              <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="small fw-semibold text-primary">
+                <i class="bi bi-envelope-paper me-1"></i>Email History ({{ counts.emails }}) &rarr;
+              </a>
+            </div>
+            <div class="row g-2">
+              {% for st in ['Pending', 'In Progress', 'Resolved', 'Rejected'] %}
+                {% set st_cnt = counts.pending_and_submitted if st == 'Pending' else status_counts.get(st, 0) %}
+                <div class="col-6 col-sm-3">
+                  <a href="{{ url_for('admin_dashboard', tab=('resolved' if st == 'Resolved' else 'complaints'), status=('' if st == 'Resolved' else st)) }}" class="d-block text-center p-2 rounded-3 border bg-light text-decoration-none">
+                    <div class="fw-bold fs-4 text-dark">{{ st_cnt }}</div>
+                    <span class="status-badge {{ status_badge_map.get(st, 'status-pending') }}" style="font-size: 0.7rem;">{{ st }}</span>
+                  </a>
+                </div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="surface-card overflow-hidden">
+            <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+              <h6 class="fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Recent Complaints</h6>
+              <a href="{{ url_for('admin_dashboard', tab='complaints') }}" class="small fw-semibold text-primary">Manage all &rarr;</a>
+            </div>
+            {% if recent_complaints %}
+              <div class="table-responsive">
+                <table class="table table-modern align-middle">
+                  <thead>
+                    <tr>
+                      <th>Complaint ID</th>
+                      <th>Student &amp; Gmail</th>
+                      <th>Category</th>
+                      <th>Status</th>
+                      <th>Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for rc in recent_complaints %}
+                      <tr>
+                        <td><span class="complaint-id-chip">{{ rc.complaint_id }}</span></td>
+                        <td class="small">
+                          <div class="fw-semibold text-dark">{{ rc.student_name }} ({{ rc.student_code }})</div>
+                          <div class="text-muted">{{ rc.student_email if rc.student_email else 'No Gmail set' }}</div>
+                        </td>
+                        <td class="small">{{ rc.category }}</td>
+                        <td><span class="status-badge {{ status_badge_map.get(rc.status, 'status-pending') }}">{{ rc.status }}</span></td>
+                        <td class="small text-muted text-nowrap">{{ rc.created_at|fmt_dt }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="p-4 text-center text-muted small">No complaints logged yet.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+    <!-- ALL COMPLAINTS OR RESOLVED COMPLAINTS TAB -->
+    {% elif active_tab in ['complaints', 'resolved'] %}
+      {% set display_complaints = resolved_complaints if active_tab == 'resolved' else complaints %}
+
+      {% if active_tab == 'complaints' %}
+        <!-- Search & Filter Bar -->
+        <div class="surface-card p-3 p-md-4 mb-4 fade-in-up">
+          <form action="{{ url_for('admin_dashboard') }}" method="GET" class="row g-2 align-items-end">
+            <input type="hidden" name="tab" value="complaints">
+            <div class="col-md-4">
+              <label class="form-label small">Search Complaint ID / Student ID / Gmail / Name</label>
+              <div class="input-group">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" name="q" placeholder="CMP-2026-... or 24uca101 or @muthayammal.in" value="{{ search_q }}">
+              </div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Filter by Category</label>
+              <select class="form-select" name="category">
+                <option value="">All Categories</option>
+                {% for cat in categories %}
+                  <option value="{{ cat }}" {% if filter_category == cat %}selected{% endif %}>{{ cat }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Filter by Status</label>
+              <select class="form-select" name="status">
+                <option value="">All Statuses</option>
+                {% for st in statuses %}
+                  <option value="{{ st }}" {% if filter_status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2 d-flex gap-2">
+              <button type="submit" class="btn btn-brand flex-grow-1">Apply</button>
+              <a href="{{ url_for('admin_dashboard', tab='complaints') }}" class="btn btn-outline-secondary" title="Clear Filters">
+                <i class="bi bi-arrow-counterclockwise"></i>
+              </a>
+            </div>
+          </form>
+        </div>
+      {% else %}
+        <div class="alert alert-success border-0 shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+          <div class="small fw-medium">
+            <i class="bi bi-check-circle-fill me-2 fs-5"></i>
+            Showing all <strong>Resolved</strong> complaints. Students receive an automatic Gmail thank-you notification when resolved.
+          </div>
+          <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="btn btn-sm btn-outline-success fw-semibold">
+            <i class="bi bi-envelope-check me-1"></i>View Email History
+          </a>
+        </div>
+      {% endif %}
+
+      <!-- Complaints Table -->
+      <div class="surface-card overflow-hidden fade-in-up">
+        <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center">
+          <h6 class="fw-bold mb-0">
+            {% if active_tab == 'resolved' %}Resolved Complaint Records{% else %}Complaint Records{% endif %}
+            <span class="badge bg-primary bg-opacity-10 text-primary ms-2">{{ display_complaints|length }} found</span>
+          </h6>
+        </div>
+
+        {% if display_complaints %}
+          <div class="table-responsive">
+            <table class="table table-modern align-middle">
+              <thead>
+                <tr>
+                  <th>ID &amp; Date</th>
+                  <th>Student &amp; Gmail</th>
+                  <th>Category &amp; Subject</th>
+                  <th>Photo</th>
+                  <th>Status</th>
+                  <th class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for c in display_complaints %}
+                  <tr>
+                    <td>
+                      <span class="complaint-id-chip d-inline-block mb-1">{{ c.complaint_id }}</span>
+                      <div class="small text-muted">{{ c.created_at|fmt_dt }}</div>
+                    </td>
+                    <td>
+                      <div class="fw-semibold text-dark small">{{ c.student_name }}</div>
+                      <div class="small text-muted">{{ c.student_code }} &middot; {{ c.year }}</div>
+                      <div class="small" style="font-size: 0.74rem;">
+                        {% if c.student_email %}
+                          <span class="text-primary"><i class="bi bi-envelope-fill me-1"></i>{{ c.student_email }}</span>
+                        {% else %}
+                          <span class="text-danger fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>No Gmail set</span>
+                        {% endif %}
+                      </div>
+                    </td>
+                    <td style="max-width: 220px;">
+                      <span class="badge bg-light text-primary border mb-1">{{ c.category }}</span>
+                      <div class="fw-semibold text-dark small text-truncate" title="{{ c.subject }}">{{ c.subject }}</div>
+                      {% if c.admin_remarks %}
+                        <div class="small text-muted text-truncate" title="{{ c.admin_remarks }}"><i class="bi bi-chat-left-quote me-1"></i>{{ c.admin_remarks }}</div>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if c.image_path %}
+                        <img
+                          src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                          alt="Complaint photo"
+                          class="thumb-img"
+                          data-enlarge-src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                          data-enlarge-title="{{ c.complaint_id }} — {{ c.subject }}"
+                        >
+                      {% else %}
+                        <span class="small text-muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      <span class="status-badge {{ status_badge_map.get(c.status, 'status-pending') }}">
+                        {{ c.status }}
+                      </span>
+                      {% if c.status == 'Resolved' %}
+                        <div class="mt-1" style="font-size: 0.7rem;">
+                          {% if c.resolution_email_sent %}
+                            <span class="text-success fw-semibold"><i class="bi bi-envelope-check-fill me-1"></i>Email Sent</span>
+                          {% else %}
+                            <span class="text-warning fw-semibold"><i class="bi bi-envelope-exclamation me-1"></i>Email Pending</span>
+                          {% endif %}
+                        </div>
+                      {% endif %}
+                    </td>
+                    <td class="text-end">
+                      <div class="d-flex flex-wrap justify-content-end gap-1 action-btn-group" style="min-width: 245px;">
+                        <!-- View -->
+                        <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#viewModal{{ c.id }}" title="View Details">
+                          <i class="bi bi-eye me-1"></i>View
+                        </button>
+                        <!-- Update -->
+                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#updateModal{{ c.id }}" title="Update Status & Remarks">
+                          <i class="bi bi-pencil-square me-1"></i>Update
+                        </button>
+                        <!-- Mark In Progress -->
+                        {% if c.status not in ['In Progress', 'Resolved'] %}
+                          <form action="{{ url_for('admin_in_progress_complaint', complaint_db_id=c.id) }}" method="POST" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-info text-dark" title="Mark In Progress">
+                              <i class="bi bi-arrow-repeat me-1"></i>In Progress
+                            </button>
+                          </form>
+                        {% endif %}
+                        <!-- Resolve (Prominent Green Button) -->
+                        {% if c.status == 'Resolved' and c.resolution_email_sent %}
+                          <button type="button" class="btn btn-success disabled" title="Already resolved and student notified" disabled>
+                            <i class="bi bi-check2-all me-1"></i>Resolved
+                          </button>
+                        {% else %}
+                          <button type="button" class="btn btn-resolve shadow-sm" data-bs-toggle="modal" data-bs-target="#resolveModal{{ c.id }}" title="Mark Resolved & Send Gmail">
+                            <i class="bi bi-check-circle-fill me-1"></i>Resolve
+                          </button>
+                        {% endif %}
+                        <!-- Reject -->
+                        {% if c.status != 'Rejected' %}
+                          <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#rejectModal{{ c.id }}" title="Reject Complaint">
+                            <i class="bi bi-x-circle me-1"></i>Reject
+                          </button>
+                        {% endif %}
+                        <!-- Reply via Gmail -->
+                        <button type="button" class="btn btn-outline-info text-dark" data-bs-toggle="modal" data-bs-target="#replyModal{{ c.id }}" title="Reply via Gmail">
+                          <i class="bi bi-envelope-fill text-primary me-1"></i>Reply via Gmail
+                        </button>
+                        <!-- Delete -->
+                        <button
+                          type="button"
+                          class="btn btn-danger"
+                          title="Delete Complaint"
+                          data-delete-url="{{ url_for('admin_delete_complaint', complaint_db_id=c.id) }}"
+                          data-complaint-id="{{ c.complaint_id }}"
+                        >
+                          <i class="bi bi-trash me-1"></i>Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-inbox fs-1 opacity-50 d-block mb-2"></i>
+            <h6>No complaints found</h6>
+            <p class="small mb-0">
+              {% if active_tab == 'resolved' %}
+                Click the green <strong>Resolve</strong> button on any complaint to close it and email the student.
+              {% else %}
+                Try clearing your search or changing the category/status filters.
+              {% endif %}
+            </p>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Modals for each complaint (View, Update, Resolve, Reject, Reply via Gmail) -->
+      {% for c in display_complaints %}
+        <!-- 1. VIEW MODAL -->
+        <div class="modal fade" id="viewModal{{ c.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-light">
+                <div>
+                  <h5 class="modal-title mb-0">Complaint Details <span class="complaint-id-chip ms-1">{{ c.complaint_id }}</span></h5>
+                  <small class="text-muted">Submitted {{ c.created_at|fmt_dt }} &middot; Incident Date: {{ c.complaint_date|fmt_dt }}</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <div class="modal-body">
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 border h-100 small">
+                      <div class="text-muted">Student Details</div>
+                      <div class="fw-bold text-dark fs-6">{{ c.student_name }}</div>
+                      <div>Student ID: <strong>{{ c.student_code }}</strong></div>
+                      <div>{{ c.department }} ({{ c.year }})</div>
+                      <div class="mt-1">
+                        <i class="bi bi-envelope-fill text-primary me-1"></i><strong>Gmail:</strong>
+                        {% if c.student_email %}
+                          <span class="text-primary fw-semibold">{{ c.student_email }}</span>
+                        {% else %}
+                          <span class="text-danger fw-semibold">Not registered yet</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="p-3 bg-light rounded-3 border h-100 small">
+                      <div class="text-muted">Complaint Info</div>
+                      <div class="fw-bold text-dark fs-6">{{ c.subject }}</div>
+                      <div class="mt-1">Category: <span class="badge bg-primary bg-opacity-10 text-primary">{{ c.category }}</span></div>
+                      <div class="mt-1">Status: <span class="status-badge {{ status_badge_map.get(c.status, 'status-pending') }}">{{ c.status }}</span></div>
+                      <div class="mt-1">Last Updated: {{ c.updated_at|fmt_dt }}</div>
+                      {% if c.resolved_at %}
+                        <div class="mt-1 text-success fw-semibold">Resolved On: {{ c.resolved_at|fmt_dt }}</div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Description</label>
+                  <div class="p-3 rounded-3 border bg-white small" style="white-space: pre-wrap;">{{ c.description }}</div>
+                </div>
+                <div class="mb-3">
+                  <label class="form-label">Admin Remarks</label>
+                  <div class="p-3 rounded-3 border bg-light small" style="white-space: pre-wrap;">{{ c.admin_remarks if c.admin_remarks else 'No remarks added yet.' }}</div>
+                </div>
+                {% if c.image_path %}
+                  <div>
+                    <label class="form-label">Uploaded Photograph (click to enlarge)</label>
+                    <div class="p-2 border rounded-3 bg-light text-center">
+                      <img
+                        src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                        alt="Evidence"
+                        class="img-fluid rounded"
+                        style="max-height: 280px; object-fit: contain; cursor: zoom-in;"
+                        data-enlarge-src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                        data-enlarge-title="{{ c.complaint_id }} — {{ c.subject }}"
+                      >
+                    </div>
+                  </div>
+                {% endif %}
+              </div>
+              <div class="modal-footer bg-light">
+                <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Close</button>
+                {% if c.status != 'Resolved' or not c.resolution_email_sent %}
+                  <button type="button" class="btn btn-resolve" data-bs-target="#resolveModal{{ c.id }}" data-bs-toggle="modal">
+                    <i class="bi bi-check-circle-fill me-1"></i>Resolve Complaint
+                  </button>
+                {% endif %}
+                <button type="button" class="btn btn-outline-primary" data-bs-target="#replyModal{{ c.id }}" data-bs-toggle="modal">
+                  <i class="bi bi-envelope-fill me-1"></i>Reply via Gmail
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. UPDATE MODAL -->
+        <div class="modal fade" id="updateModal{{ c.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-light">
+                <div>
+                  <h5 class="modal-title mb-0">Update Complaint <span class="complaint-id-chip ms-1">{{ c.complaint_id }}</span></h5>
+                  <small class="text-muted">Student Gmail: {{ c.student_email if c.student_email else 'Not configured' }}</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_update_complaint', complaint_db_id=c.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_q" value="{{ search_q }}">
+                <input type="hidden" name="return_category" value="{{ filter_category }}">
+                <input type="hidden" name="return_status" value="{{ filter_status }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">Status</label>
+                    <select class="form-select" name="status" required>
+                      {% for st in statuses %}
+                        <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                      {% endfor %}
+                    </select>
+                    <div class="form-text">Selecting <strong>Resolved</strong> will also send the automatic resolution email to the student.</div>
+                  </div>
+                  <div class="mb-0">
+                    <label class="form-label">Admin Remarks (visible to student &amp; in email)</label>
+                    <textarea class="form-control" name="admin_remarks" rows="4" maxlength="2000" placeholder="Enter action taken, progress update, or remarks...">{{ c.admin_remarks or '' }}</textarea>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-brand">
+                    <i class="bi bi-save me-1"></i>Save Update
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. RESOLVE MODAL (POST + CSRF + Automatic Gmail Notification) -->
+        <div class="modal fade" id="resolveModal{{ c.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-success text-white">
+                <h5 class="modal-title text-white mb-0">
+                  <i class="bi bi-check-circle-fill me-2"></i>Resolve Complaint &amp; Notify Student
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_resolve_complaint', complaint_db_id=c.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                  <p class="small text-muted mb-3">
+                    This will immediately mark <strong>{{ c.complaint_id }}</strong> as <span class="status-badge status-resolved">Resolved</span> in SQLite and automatically send a thank-you resolution email to:
+                  </p>
+                  <div class="p-2 px-3 rounded-3 bg-light border mb-3 small">
+                    <strong>{{ c.student_name }}</strong> ({{ c.student_code }}) &mdash;
+                    {% if c.student_email %}
+                      <span class="text-primary fw-semibold">{{ c.student_email }}</span>
+                    {% else %}
+                      <span class="text-danger fw-semibold">No Gmail registered! (Attempt will be logged as Failed.)</span>
+                    {% endif %}
+                  </div>
+                  <div class="mb-0">
+                    <label class="form-label">Resolution Admin Remarks</label>
+                    <textarea class="form-control" name="admin_remarks" rows="3" maxlength="2000" placeholder="Describe how the issue was resolved...">{{ c.admin_remarks or '' }}</textarea>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-resolve fw-semibold">
+                    <i class="bi bi-send-check-fill me-1"></i>Confirm Resolve &amp; Send Gmail
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. REJECT MODAL -->
+        <div class="modal fade" id="rejectModal{{ c.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title text-white mb-0">
+                  <i class="bi bi-x-circle-fill me-2"></i>Reject Complaint {{ c.complaint_id }}
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_reject_complaint', complaint_db_id=c.id) }}" method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                  <label class="form-label">Reason for Rejection (visible to student)</label>
+                  <textarea class="form-control" name="admin_remarks" rows="3" maxlength="2000" placeholder="Provide a clear reason for rejecting this complaint...">{{ c.admin_remarks or '' }}</textarea>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-danger fw-semibold">
+                    <i class="bi bi-x-circle me-1"></i>Confirm Reject
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. REPLY VIA GMAIL MODAL -->
+        <div class="modal fade" id="replyModal{{ c.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-light">
+                <div>
+                  <h5 class="modal-title mb-0">
+                    <i class="bi bi-envelope-fill text-primary me-2"></i>Reply via Gmail
+                  </h5>
+                  <small class="text-muted">Complaint {{ c.complaint_id }} &middot; Verified Recipient Only</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_reply_complaint_email', complaint_db_id=c.id) }}" method="POST" class="needs-validation" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">To (Student's Registered Gmail)</label>
+                    <input type="text" class="form-control" value="{{ c.student_email if c.student_email else 'Missing — add Gmail in Manage Students first' }}" readonly>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Email Subject <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="email_subject" value="Update Regarding Complaint {{ c.complaint_id }}" minlength="3" maxlength="180" required>
+                  </div>
+                  <div class="mb-0">
+                    <label class="form-label">Message <span class="text-danger">*</span></label>
+                    <textarea class="form-control" name="email_message" rows="5" minlength="5" maxlength="4000" placeholder="Write your message to the student (greeting, complaint ID, and signature are added automatically)..." required></textarea>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-brand" {% if not c.student_email %}disabled{% endif %}>
+                    <i class="bi bi-send-fill me-1"></i>Send Gmail Reply
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+
+    <!-- EMAIL HISTORY TAB -->
+    {% elif active_tab == 'emails' %}
+      <div class="surface-card overflow-hidden fade-in-up">
+        <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h6 class="fw-bold mb-0">Email History ({{ email_logs|length }} records)</h6>
+            <small class="text-muted">Tracks automatic registration confirmations, resolution thank-you emails, and manual admin replies.</small>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="{{ url_for('admin_dashboard', tab='emails') }}" class="btn btn-sm {% if not email_status_filter %}btn-primary{% else %}btn-outline-secondary{% endif %}">All</a>
+            <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Sent') }}" class="btn btn-sm {% if email_status_filter == 'Sent' %}btn-success{% else %}btn-outline-success{% endif %}">Sent</a>
+            <a href="{{ url_for('admin_dashboard', tab='emails', email_status='Failed') }}" class="btn btn-sm {% if email_status_filter == 'Failed' %}btn-danger{% else %}btn-outline-danger{% endif %}">Failed ({{ counts.failed_emails }})</a>
+          </div>
+        </div>
+
+        {% if email_logs %}
+          <div class="table-responsive">
+            <table class="table table-modern align-middle">
+              <thead>
+                <tr>
+                  <th>Complaint ID</th>
+                  <th>Student Name</th>
+                  <th>Student Gmail</th>
+                  <th>Email Subject</th>
+                  <th>Email Type</th>
+                  <th>Sent Date</th>
+                  <th>Delivery Status</th>
+                  <th class="text-end">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for log in email_logs %}
+                  <tr>
+                    <td><span class="complaint-id-chip">{{ log.complaint_id }}</span></td>
+                    <td class="small fw-semibold text-dark">{{ log.student_name }}</td>
+                    <td class="small text-primary">{{ log.recipient_email }}</td>
+                    <td class="small" style="max-width: 220px;">
+                      <div class="text-truncate fw-medium text-dark" title="{{ log.subject }}">{{ log.subject }}</div>
+                      {% if log.error_message %}
+                        <div class="text-danger small text-truncate" title="{{ log.error_message }}">
+                          <i class="bi bi-info-circle me-1"></i>{{ log.error_message }}
+                        </div>
+                      {% endif %}
+                    </td>
+                    <td class="small">
+                      <span class="badge bg-light text-dark border">{{ log.email_type }}</span>
+                    </td>
+                    <td class="small text-muted text-nowrap">{{ log.sent_at|fmt_dt }}</td>
+                    <td>
+                      {% if log.delivery_status == 'Sent' %}
+                        <span class="status-badge status-resolved"><i class="bi bi-check-circle-fill"></i>Sent</span>
+                      {% else %}
+                        <span class="status-badge status-rejected" title="{{ log.error_message }}"><i class="bi bi-x-circle-fill"></i>Failed</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                      {% if log.delivery_status == 'Failed' %}
+                        <form action="{{ url_for('admin_retry_email', log_id=log.id) }}" method="POST" class="d-inline">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button type="submit" class="btn btn-sm btn-warning fw-semibold">
+                            <i class="bi bi-arrow-repeat me-1"></i>Retry
+                          </button>
+                        </form>
+                      {% else %}
+                        <span class="small text-muted"><i class="bi bi-check2"></i> Done</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="bi bi-envelope-open fs-1 opacity-50 d-block mb-2"></i>
+            <h6>No Email Records Yet</h6>
+            <p class="small mb-0">Emails are logged automatically when students submit complaints or admins click Resolve / Reply via Gmail.</p>
+          </div>
+        {% endif %}
+      </div>
+
+    <!-- STUDENT ACCOUNT MANAGEMENT TAB -->
+    {% else %}
+      <div class="surface-card overflow-hidden fade-in-up">
+        <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+          <div>
+            <h6 class="fw-bold mb-0">Student Accounts ({{ students|length }})</h6>
+            <small class="text-muted">Manage Student IDs, registered Gmail addresses, passwords, and account status.</small>
+          </div>
+          <div class="d-flex gap-2 flex-wrap">
+            <div style="min-width: 240px;">
+              <div class="input-group input-group-sm">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="text" id="studentTableSearch" class="form-control" placeholder="Search ID, name, Gmail, dept...">
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-brand" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+              <i class="bi bi-person-plus-fill me-1"></i>Add Student
+            </button>
+          </div>
+        </div>
+
+        {% if students %}
+          <div class="table-responsive">
+            <table class="table table-modern align-middle" id="studentsDataTable">
+              <thead>
+                <tr>
+                  <th>Student ID</th>
+                  <th>Student Name</th>
+                  <th>Registered Gmail</th>
+                  <th>Department</th>
+                  <th>Year</th>
+                  <th>Complaints</th>
+                  <th>Status</th>
+                  <th class="text-end">Manage Account</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for st in students %}
+                  <tr data-search-row>
+                    <td><span class="complaint-id-chip">{{ st.student_id }}</span></td>
+                    <td class="fw-semibold text-dark">{{ st.student_name }}</td>
+                    <td class="small">
+                      {% if st.email %}
+                        <span class="text-primary"><i class="bi bi-envelope me-1"></i>{{ st.email }}</span>
+                      {% else %}
+                        <span class="badge bg-warning bg-opacity-25 text-dark">Not set — click Edit</span>
+                      {% endif %}
+                    </td>
+                    <td class="small">{{ st.department }}</td>
+                    <td class="small text-nowrap">{{ st.year }}</td>
+                    <td>
+                      <a href="{{ url_for('admin_dashboard', tab='complaints', q=st.student_id) }}" class="badge bg-primary bg-opacity-10 text-primary text-decoration-none px-2 py-1">
+                        {{ st.complaint_count }} total
+                      </a>
+                    </td>
+                    <td>
+                      {% if st.is_active %}
+                        <span class="status-badge status-resolved"><i class="bi bi-check-circle-fill"></i>Active</span>
+                      {% else %}
+                        <span class="status-badge status-rejected"><i class="bi bi-slash-circle-fill"></i>Inactive</span>
+                      {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                      <button type="button" class="btn btn-sm btn-outline-primary me-1" data-bs-toggle="modal" data-bs-target="#editStudentModal{{ st.id }}">
+                        <i class="bi bi-pencil"></i> Edit
+                      </button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-bs-toggle="modal" data-bs-target="#resetPwdModal{{ st.id }}">
+                        <i class="bi bi-key"></i> Password
+                      </button>
+                      <form action="{{ url_for('admin_toggle_student_status', student_db_id=st.id) }}" method="POST" class="d-inline">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% if st.is_active %}
+                          <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-person-slash"></i> Deactivate
+                          </button>
+                        {% else %}
+                          <button type="submit" class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-person-check"></i> Activate
+                          </button>
+                        {% endif %}
+                      </form>
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <div class="text-center py-5 px-3 text-muted">
+            <div class="icon-box icon-box-blue mx-auto mb-3" style="width: 60px; height: 60px; font-size: 1.6rem;">
+              <i class="bi bi-people"></i>
+            </div>
+            <h6 class="text-dark">No Student Accounts Yet</h6>
+            <button type="button" class="btn btn-brand mt-2" data-bs-toggle="modal" data-bs-target="#addStudentModal">
+              <i class="bi bi-person-plus-fill me-1"></i>Add First Student Account
+            </button>
+          </div>
+        {% endif %}
+      </div>
+
+      <!-- Edit & Reset Password Modals per Student -->
+      {% for st in students %}
+        <div class="modal fade" id="editStudentModal{{ st.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-light">
+                <h5 class="modal-title mb-0"><i class="bi bi-pencil-square text-primary me-2"></i>Edit Student Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_edit_student', student_db_id=st.id) }}" method="POST" class="needs-validation" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">Student ID <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control text-uppercase" name="student_id" value="{{ st.student_id }}" pattern="[A-Za-z0-9][A-Za-z0-9/-]{2,24}" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Student Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" name="student_name" value="{{ st.student_name }}" minlength="2" maxlength="100" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Student Gmail / Email <span class="text-danger">*</span></label>
+                    <input type="email" class="form-control" name="email" value="{{ st.email or '' }}" placeholder="student@gmail.com" required>
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">Department <span class="text-danger">*</span></label>
+                    <select class="form-select" name="department" required>
+                      {% for dept in departments %}
+                        <option value="{{ dept }}" {% if st.department == dept %}selected{% endif %}>{{ dept }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="mb-0">
+                    <label class="form-label">Year <span class="text-danger">*</span></label>
+                    <select class="form-select" name="year" required>
+                      {% for yr in years_of_study %}
+                        <option value="{{ yr }}" {% if st.year == yr %}selected{% endif %}>{{ yr }}</option>
+                      {% endfor %}
+                    </select>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-brand">
+                    <i class="bi bi-save me-1"></i>Save Changes
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal fade" id="resetPwdModal{{ st.id }}" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+              <div class="modal-header bg-light">
+                <div>
+                  <h5 class="modal-title mb-0"><i class="bi bi-key-fill text-primary me-2"></i>Reset Student Password</h5>
+                  <small class="text-muted">{{ st.student_id }} &middot; {{ st.student_name }}</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+              </div>
+              <form action="{{ url_for('admin_reset_student_password', student_db_id=st.id) }}" method="POST" class="needs-validation" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="modal-body">
+                  <div class="mb-3">
+                    <label class="form-label">New Password <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="password" class="form-control" id="resetNewPwd{{ st.id }}" name="new_password" placeholder="Min. 6 chars (letters &amp; numbers)" minlength="6" required>
+                      <button class="btn btn-outline-secondary" type="button" data-toggle-password="resetNewPwd{{ st.id }}" aria-label="Show password">
+                        <i class="bi bi-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="mb-0">
+                    <label class="form-label">Confirm New Password <span class="text-danger">*</span></label>
+                    <div class="input-group">
+                      <input type="password" class="form-control" id="resetConfirmPwd{{ st.id }}" name="confirm_password" placeholder="Re-enter new password" minlength="6" required>
+                      <button class="btn btn-outline-secondary" type="button" data-toggle-password="resetConfirmPwd{{ st.id }}" aria-label="Show confirm password">
+                        <i class="bi bi-eye"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="modal-footer bg-light">
+                  <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+                  <button type="submit" class="btn btn-brand">
+                    <i class="bi bi-shield-check me-1"></i>Reset Password
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Add New Student Modal -->
+<div class="modal fade" id="addStudentModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-light">
+        <div>
+          <h5 class="modal-title mb-0"><i class="bi bi-person-plus-fill text-primary me-2"></i>Add New Student Account</h5>
+          <small class="text-muted">Provide the student's Gmail for automatic complaint notifications.</small>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('admin_create_student') }}" method="POST" class="needs-validation" data-validate-password-match novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label for="newStudentId" class="form-label">Student ID <span class="text-danger">*</span></label>
+              <input type="text" class="form-control text-uppercase" id="newStudentId" name="student_id" placeholder="e.g. 24uca121" pattern="[A-Za-z0-9][A-Za-z0-9/-]{2,24}" required>
+            </div>
+            <div class="col-md-7">
+              <label for="newStudentName" class="form-label">Student Name <span class="text-danger">*</span></label>
+              <input type="text" class="form-control" id="newStudentName" name="student_name" placeholder="e.g. Priya Nair" minlength="2" maxlength="100" required>
+            </div>
+            <div class="col-12">
+              <label for="newStudentEmail" class="form-label">Student Gmail Address <span class="text-danger">*</span></label>
+              <input type="email" class="form-control" id="newStudentEmail" name="email" placeholder="student@gmail.com" required>
+            </div>
+            <div class="col-md-7">
+              <label for="newStudentDept" class="form-label">Department <span class="text-danger">*</span></label>
+              <select class="form-select" id="newStudentDept" name="department" required>
+                <option value="" disabled selected>Select department</option>
+                {% for dept in departments %}
+                  <option value="{{ dept }}">{{ dept }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-5">
+              <label for="newStudentYear" class="form-label">Year <span class="text-danger">*</span></label>
+              <select class="form-select" id="newStudentYear" name="year" required>
+                <option value="" disabled selected>Select year</option>
+                {% for yr in years_of_study %}
+                  <option value="{{ yr }}">{{ yr }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label for="newStudentPwd" class="form-label">Set Student Password <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="password" class="form-control" id="newStudentPwd" name="password" placeholder="Min. 6 chars (letters + digits)" minlength="6" required>
+                <button class="btn btn-outline-secondary" type="button" data-toggle-password="newStudentPwd" aria-label="Show password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label for="newStudentConfirmPwd" class="form-label">Confirm Password <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <input type="password" class="form-control" id="newStudentConfirmPwd" name="confirm_password" placeholder="Re-enter password" minlength="6" required>
+                <button class="btn btn-outline-secondary" type="button" data-toggle-password="newStudentConfirmPwd" aria-label="Show confirm password">
+                  <i class="bi bi-eye"></i>
+                </button>
+              </div>
+              <div id="passwordMatchFeedback" class="form-text"></div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check-circle me-1"></i>Create Student Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteComplaintModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header border-0 pb-0">
+        <h5 class="modal-title text-danger">
+          <i class="bi bi-exclamation-triangle-fill me-2"></i>Confirm Deletion
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-0">
+          Are you sure you want to permanently delete complaint <strong id="deleteComplaintIdLabel" class="text-dark"></strong> and any attached photograph? This action cannot be undone.
+        </p>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+        <form id="deleteComplaintForm" method="POST" action="">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger fw-semibold">
+            <i class="bi bi-trash me-1"></i>Yes, Delete Permanently
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block footer %}{% endblock %}

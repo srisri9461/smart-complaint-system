@@ -1,0 +1,265 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard — {{ college_name }}{% endblock %}
+
+{% block content %}
+<!-- Welcome Banner -->
+<section class="page-banner">
+  <div class="container">
+    <div class="row align-items-center g-3">
+      <div class="col-lg-7">
+        <div class="small text-white-50 fw-semibold mb-1">
+          <i class="bi bi-mortarboard me-1"></i>{{ student.department }} &middot; {{ student.year }} &middot; {{ student.student_id }}
+          {% if student.email %}
+            &middot; <i class="bi bi-envelope-fill me-1"></i>{{ student.email }}
+          {% endif %}
+        </div>
+        <h2 class="mb-1">Welcome, {{ student.student_name }}!</h2>
+        <p class="mb-0 text-white-50 small">
+          Submit new grievances, upload supporting photographs, and track live status updates in one place.
+        </p>
+      </div>
+      <div class="col-lg-5 d-flex flex-wrap justify-content-lg-end gap-2">
+        <a href="{{ url_for('complaint_form') }}" class="btn btn-light text-primary fw-bold px-3">
+          <i class="bi bi-plus-circle me-1"></i>Submit New Complaint
+        </a>
+        <a href="{{ url_for('track_complaint') }}" class="btn btn-outline-light fw-semibold px-3">
+          <i class="bi bi-search me-1"></i>Track Complaint
+        </a>
+        <button type="button" class="btn btn-outline-warning fw-semibold px-3" data-bs-toggle="modal" data-bs-target="#changePasswordModal">
+          <i class="bi bi-key me-1"></i>Change Password
+        </button>
+        <form action="{{ url_for('logout') }}" method="POST" class="d-inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-danger fw-semibold px-3">
+            <i class="bi bi-box-arrow-right me-1"></i>Logout
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="container pb-5">
+  <!-- Summary KPI Cards -->
+  <div class="row g-3 mb-4 fade-in-up">
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label mb-1">Total Complaints</div>
+            <div class="kpi-value">{{ counts.total }}</div>
+          </div>
+          <div class="icon-box icon-box-blue" style="width: 44px; height: 44px;">
+            <i class="bi bi-file-earmark-text"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">All submitted grievances</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-amber">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label mb-1">Pending</div>
+            <div class="kpi-value">{{ counts.pending }}</div>
+          </div>
+          <div class="icon-box icon-box-amber" style="width: 44px; height: 44px;">
+            <i class="bi bi-hourglass-split"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">Incl. {{ counts.submitted }} newly submitted</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-indigo">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label mb-1">In Progress</div>
+            <div class="kpi-value">{{ counts.in_progress }}</div>
+          </div>
+          <div class="icon-box icon-box-indigo" style="width: 44px; height: 44px;">
+            <i class="bi bi-arrow-repeat"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">Currently under action</div>
+      </div>
+    </div>
+
+    <div class="col-6 col-lg-3">
+      <div class="kpi-card kpi-emerald">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-label mb-1">Resolved</div>
+            <div class="kpi-value">{{ counts.resolved }}</div>
+          </div>
+          <div class="icon-box icon-box-emerald" style="width: 44px; height: 44px;">
+            <i class="bi bi-check2-circle"></i>
+          </div>
+        </div>
+        <div class="small text-muted mt-2">
+          {% if counts.rejected > 0 %}
+            {{ counts.rejected }} rejected
+          {% else %}
+            Successfully addressed
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Track Card -->
+  <div class="surface-card p-3 p-md-4 mb-4">
+    <form action="{{ url_for('track_complaint') }}" method="GET" class="row g-2 align-items-center">
+      <div class="col-md-4">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-search text-primary me-2"></i>Quick Complaint Lookup</h6>
+        <small class="text-muted">Enter your unique tracking ID to inspect live remarks &amp; timeline.</small>
+      </div>
+      <div class="col-md-6">
+        <input type="text" class="form-control text-uppercase" name="complaint_id" placeholder="e.g. CMP-2026-A1B2C3" required>
+      </div>
+      <div class="col-md-2 d-grid">
+        <button type="submit" class="btn btn-brand">
+          <i class="bi bi-arrow-right-circle me-1"></i>Track
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Complaint History Table -->
+  <div class="surface-card overflow-hidden fade-in-up">
+    <div class="p-3 p-md-4 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+      <div>
+        <h5 class="mb-0">My Complaint History</h5>
+        <small class="text-muted">Showing {{ complaints|length }} complaint{% if complaints|length != 1 %}s{% endif %} submitted under {{ student.student_id }}</small>
+      </div>
+      {% if complaints %}
+        <div style="min-width: 240px;">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-light"><i class="bi bi-funnel"></i></span>
+            <input type="text" id="studentComplaintSearch" class="form-control" placeholder="Filter by ID, category, subject...">
+          </div>
+        </div>
+      {% endif %}
+    </div>
+
+    {% if complaints %}
+      <div class="table-responsive">
+        <table class="table table-modern align-middle" id="studentComplaintsTable">
+          <thead>
+            <tr>
+              <th>Complaint ID</th>
+              <th>Category</th>
+              <th>Subject</th>
+              <th>Photo</th>
+              <th>Submitted</th>
+              <th>Status</th>
+              <th>Admin Remarks</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for c in complaints %}
+              <tr data-search-row>
+                <td>
+                  <span class="complaint-id-chip">{{ c.complaint_id }}</span>
+                </td>
+                <td>
+                  <span class="small fw-semibold text-dark">
+                    <i class="bi {{ category_icons.get(c.category, 'bi-tag') }} text-primary me-1"></i>{{ c.category }}
+                  </span>
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark text-truncate" style="max-width: 220px;" title="{{ c.subject }}">{{ c.subject }}</div>
+                </td>
+                <td>
+                  {% if c.image_path %}
+                    <img
+                      src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                      alt="Evidence"
+                      class="thumb-img"
+                      data-enlarge-src="{{ url_for('serve_complaint_image', complaint_id=c.complaint_id) }}"
+                      data-enlarge-title="{{ c.complaint_id }} — {{ c.subject }}"
+                    >
+                  {% else %}
+                    <span class="text-muted small">None</span>
+                  {% endif %}
+                </td>
+                <td class="small text-muted text-nowrap">{{ c.created_at|fmt_dt }}</td>
+                <td>
+                  <span class="status-badge {{ status_badge_map.get(c.status, 'status-submitted') }}">
+                    {{ c.status }}
+                  </span>
+                  {% if c.resolved_at %}
+                    <div class="text-success mt-1" style="font-size: 0.72rem;">Resolved: {{ c.resolved_at|fmt_dt }}</div>
+                  {% endif %}
+                </td>
+                <td class="small text-muted" style="max-width: 200px;">
+                  {% if c.admin_remarks %}
+                    <div class="text-truncate" title="{{ c.admin_remarks }}">{{ c.admin_remarks }}</div>
+                  {% else %}
+                    <span class="fst-italic">Awaiting remarks</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{{ url_for('track_complaint', complaint_id=c.complaint_id) }}" class="btn btn-sm btn-outline-primary fw-semibold">
+                    <i class="bi bi-eye me-1"></i>Track
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="text-center py-5 px-3">
+        <div class="icon-box icon-box-blue mx-auto mb-3" style="width: 64px; height: 64px; font-size: 1.75rem;">
+          <i class="bi bi-inbox"></i>
+        </div>
+        <h5>No Complaints Submitted Yet</h5>
+        <p class="text-muted small mb-4">If you are facing any issue on campus, submit a complaint with optional photographic evidence.</p>
+        <a href="{{ url_for('complaint_form') }}" class="btn btn-brand">
+          <i class="bi bi-plus-circle me-2"></i>Submit Your First Complaint
+        </a>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Change Password Modal -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title mb-0"><i class="bi bi-key text-primary me-2"></i>Change Password</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form action="{{ url_for('student_change_password') }}" method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="currentPasswordInput" class="form-label">Current Password</label>
+            <input type="password" class="form-control" id="currentPasswordInput" name="current_password" required>
+          </div>
+          <div class="mb-3">
+            <label for="newStudentPasswordInput" class="form-label">New Password</label>
+            <input type="password" class="form-control" id="newStudentPasswordInput" name="new_password" minlength="6" required>
+            <div class="form-text">Minimum 6 characters with at least one letter and one number.</div>
+          </div>
+          <div class="mb-0">
+            <label for="confirmStudentPasswordInput" class="form-label">Confirm New Password</label>
+            <input type="password" class="form-control" id="confirmStudentPasswordInput" name="confirm_password" minlength="6" required>
+          </div>
+        </div>
+        <div class="modal-footer bg-light">
+          <button type="button" class="btn btn-light border fw-semibold" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand">
+            <i class="bi bi-check2-circle me-1"></i>Update Password
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

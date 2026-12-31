@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80" role="img" aria-label="Muthayammal College of Arts and Science Emblem">
+  <defs>
+    <linearGradient id="mcasShield" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1f44"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="mcasGold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#d4af37"/>
+    </linearGradient>
+  </defs>
+  <!-- Outer Shield -->
+  <path d="M40 4 L70 14 V37 C70 55.5 56.5 68.5 40 75 C23.5 68.5 10 55.5 10 37 V14 Z" fill="url(#mcasShield)" stroke="url(#mcasGold)" stroke-width="3"/>
+  <!-- Inner White Accent Border -->
+  <path d="M40 9 L65 17.5 V37 C65 52.5 53.5 63.5 40 69.5 C26.5 63.5 15 52.5 15 37 V17.5 Z" fill="none" stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.2"/>
+  <!-- Graduation Cap -->
+  <path d="M40 16 L58 23.5 L40 31 L22 23.5 Z" fill="#ffffff"/>
+  <path d="M28.5 27.5 V34 C28.5 36.8 33.6 39.2 40 39.2 C46.4 39.2 51.5 36.8 51.5 34 V27.5 L40 32.3 Z" fill="#dbeafe"/>
+  <line x1="56.5" y1="24" x2="56.5" y2="35" stroke="url(#mcasGold)" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="56.5" cy="36.5" r="2.2" fill="url(#mcasGold)"/>
+  <!-- Open Book -->
+  <path d="M23 44 C28 41.5 34.5 42 40 45 C45.5 42 52 41.5 57 44 V53.5 C52 51.2 45.5 51.8 40 54.5 C34.5 51.8 28 51.2 23 53.5 Z" fill="#ffffff"/>
+  <line x1="40" y1="45" x2="40" y2="54.5" stroke="#1e3a8a" stroke-width="1.5"/>
+  <!-- MCAS Initials -->
+  <text x="40" y="65" text-anchor="middle" font-family="Plus Jakarta Sans, Segoe UI, Arial, sans-serif" font-size="10.5" font-weight="800" fill="url(#mcasGold)" letter-spacing="1.4">MCAS</text>
+</svg>

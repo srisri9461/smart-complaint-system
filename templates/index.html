@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}{{ college_name }} — Digital Complaint Management System{% endblock %}
+
+{% block content %}
+<!-- Hero Banner -->
+<section class="hero-section">
+  <div class="container position-relative">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-7 fade-in-up">
+        <div class="hero-badge mb-3">
+          <i class="bi bi-shield-check"></i>
+          Official Student Grievance Redressal Portal
+        </div>
+        <h1 class="hero-title mb-3">
+          Fast, Transparent &amp; Paperless Campus Complaint Resolution
+        </h1>
+        <p class="hero-subtitle mb-4">
+          Welcome to the <strong>{{ college_name }}</strong> Digital Complaint Management System. Submit campus grievances with photographic proof, get a unique tracking ID instantly, and monitor live status updates directly from college administrators.
+        </p>
+        <div class="d-flex flex-wrap gap-3">
+          {% if is_student_logged_in %}
+            <a href="{{ url_for('complaint_form') }}" class="btn btn-light btn-lg fw-bold text-primary px-4 shadow-sm">
+              <i class="bi bi-plus-circle me-2"></i>Submit a Complaint
+            </a>
+            <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline-light btn-lg fw-semibold px-4">
+              <i class="bi bi-speedometer2 me-2"></i>Go to Dashboard
+            </a>
+          {% elif is_admin_logged_in %}
+            <a href="{{ url_for('admin_dashboard') }}" class="btn btn-light btn-lg fw-bold text-primary px-4 shadow-sm">
+              <i class="bi bi-shield-lock me-2"></i>Open Admin Dashboard
+            </a>
+          {% else %}
+            <a href="{{ url_for('login') }}" class="btn btn-light btn-lg fw-bold text-primary px-4 shadow-sm">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Student Login
+            </a>
+            <a href="{{ url_for('track_complaint') }}" class="btn btn-outline-light btn-lg fw-semibold px-4">
+              <i class="bi bi-search me-2"></i>Track Complaint
+            </a>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-5 fade-in-up">
+        <div class="hero-stats-card">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <h6 class="text-white mb-0 fw-bold">
+              <i class="bi bi-activity me-2 text-info"></i>Portal Overview
+            </h6>
+            <span class="badge bg-success bg-opacity-25 text-white border border-light border-opacity-25 px-2 py-1">
+              Live Database
+            </span>
+          </div>
+          <div class="row g-3">
+            <div class="col-6">
+              <div class="hero-stat-tile">
+                <div class="hero-stat-number">{{ stats.students }}</div>
+                <div class="hero-stat-label">Registered Students</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="hero-stat-tile">
+                <div class="hero-stat-number">{{ stats.total }}</div>
+                <div class="hero-stat-label">Complaints Logged</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="hero-stat-tile">
+                <div class="hero-stat-number">{{ stats.resolved }}</div>
+                <div class="hero-stat-label">Issues Resolved</div>
+              </div>
+            </div>
+            <div class="col-6">
+              <div class="hero-stat-tile">
+                <div class="hero-stat-number">{{ stats.categories }}</div>
+                <div class="hero-stat-label">Service Categories</div>
+              </div>
+            </div>
+          </div>
+          <div class="mt-3 pt-3 border-top border-light border-opacity-25 d-flex align-items-center justify-content-between small text-white-50">
+            <span><i class="bi bi-lock-fill me-1 text-info"></i>Encrypted &amp; Role-Protected</span>
+            <a href="{{ url_for('admin_login') }}" class="text-white fw-semibold">
+              Admin Portal <i class="bi bi-arrow-right"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- About Section -->
+<section id="about" class="py-5">
+  <div class="container py-3">
+    <div class="text-center mx-auto mb-5" style="max-width: 720px;">
+      <span class="section-eyebrow">About The System</span>
+      <h2 class="mb-3">Built for Student Voices &amp; Accountable Governance</h2>
+      <p class="text-muted mb-0">
+        Our Digital Complaint Management System replaces paper registers and manual follow-ups with a centralized, secure online portal that connects students directly to the college grievance redressal committee.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="icon-box icon-box-blue mb-3">
+            <i class="bi bi-lightning-charge"></i>
+          </div>
+          <h5 class="fs-6 mb-2">Instant Tracking ID</h5>
+          <p class="small text-muted mb-0">Every submitted complaint receives a unique alphanumeric ID for effortless status tracking and reference.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="icon-box icon-box-emerald mb-3">
+            <i class="bi bi-camera"></i>
+          </div>
+          <h5 class="fs-6 mb-2">Photo Evidence</h5>
+          <p class="small text-muted mb-0">Attach validated JPG or PNG photographs directly to your complaint so authorities can inspect issues quickly.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="icon-box icon-box-indigo mb-3">
+            <i class="bi bi-diagram-3"></i>
+          </div>
+          <h5 class="fs-6 mb-2">Visual Timeline</h5>
+          <p class="small text-muted mb-0">Follow your complaint clearly from Submitted through Pending Review, In Progress, and Resolved with official remarks.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="surface-card surface-card-hover p-4 h-100">
+          <div class="icon-box icon-box-amber mb-3">
+            <i class="bi bi-shield-lock"></i>
+          </div>
+          <h5 class="fs-6 mb-2">Strict Privacy</h5>
+          <p class="small text-muted mb-0">Passwords are hashed securely, CSRF tokens protect all forms, and students can only view their own complaints.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How It Works -->
+<section id="how-it-works" class="py-5 bg-white border-top border-bottom">
+  <div class="container py-3">
+    <div class="text-center mx-auto mb-5" style="max-width: 680px;">
+      <span class="section-eyebrow">Simple 4-Step Process</span>
+      <h2 class="mb-3">How It Works</h2>
+      <p class="text-muted mb-0">From registering your account to final resolution — everything happens in a few clear steps.</p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="step-card">
+          <div class="step-number">1</div>
+          <h5 class="fs-6 mb-2">Sign In With Student ID</h5>
+          <p class="small text-muted mb-0">Log in securely using the Student ID and password issued to you by the college administrator.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="step-card">
+          <div class="step-number">2</div>
+          <h5 class="fs-6 mb-2">Submit Complaint</h5>
+          <p class="small text-muted mb-0">Pick a category, describe the issue clearly, and optionally upload a photograph as supporting evidence.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="step-card">
+          <div class="step-number">3</div>
+          <h5 class="fs-6 mb-2">Admin Review</h5>
+          <p class="small text-muted mb-0">College administrators review the grievance, inspect photos, assign action, and post official remarks.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="step-card">
+          <div class="step-number">4</div>
+          <h5 class="fs-6 mb-2">Track Resolution</h5>
+          <p class="small text-muted mb-0">Enter your Complaint ID anytime to see the live status timeline and administrator resolution notes.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Categories Covered -->
+<section class="py-5">
+  <div class="container py-2">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end mb-4 gap-2">
+      <div>
+        <span class="section-eyebrow">Campus Services</span>
+        <h2 class="mb-1">Complaint Categories Covered</h2>
+        <p class="text-muted mb-0">Submit issues across every major department and student amenity on campus.</p>
+      </div>
+      <a href="{{ url_for('complaint_form') }}" class="btn btn-outline-brand btn-sm align-self-start align-self-md-auto">
+        File a Complaint <i class="bi bi-arrow-right ms-1"></i>
+      </a>
+    </div>
+
+    <div class="row g-3">
+      {% for cat in categories %}
+        <div class="col-6 col-md-4 col-lg-4">
+          <div class="category-tile">
+            <div class="icon-box icon-box-blue" style="width: 42px; height: 42px; font-size: 1.1rem;">
+              <i class="bi {{ category_icons.get(cat, 'bi-tag') }}"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark small">{{ cat }}</div>
+              <div class="text-muted" style="font-size: 0.74rem;">Campus Grievance Category</div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Contact Section -->
+<section id="contact" class="py-5 bg-white border-top">
+  <div class="container py-2">
+    <div class="row g-4 align-items-stretch">
+      <div class="col-lg-5">
+        <span class="section-eyebrow">Get In Touch</span>
+        <h2 class="mb-3">Contact Grievance Redressal Cell</h2>
+        <p class="text-muted mb-4">
+          Need help submitting a complaint or urgent assistance with a campus emergency? Reach out to our dedicated support office during working hours.
+        </p>
+        <div class="d-flex flex-column gap-3">
+          <div class="d-flex align-items-start gap-3">
+            <div class="icon-box icon-box-blue" style="width: 42px; height: 42px; font-size: 1.1rem;">
+              <i class="bi bi-geo-alt"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark small">Campus Address</div>
+              <div class="text-muted small">Administration Block, Room 104, {{ college_name }}, Main Campus Road, Chennai – 600025</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3">
+            <div class="icon-box icon-box-emerald" style="width: 42px; height: 42px; font-size: 1.1rem;">
+              <i class="bi bi-envelope"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark small">Email Support</div>
+              <div class="text-muted small">grievance@muthayammal.in &middot; helpdesk@muthayammal.in</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-start gap-3">
+            <div class="icon-box icon-box-indigo" style="width: 42px; height: 42px; font-size: 1.1rem;">
+              <i class="bi bi-telephone"></i>
+            </div>
+            <div>
+              <div class="fw-bold text-dark small">Helpline &amp; Office Hours</div>
+              <div class="text-muted small">+91 44 2560 4400 &middot; Mon – Sat, 9:00 AM to 5:00 PM</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="surface-card p-4 p-lg-5 h-100 d-flex flex-column justify-content-center" style="background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);">
+          <div class="d-flex align-items-center gap-3 mb-3">
+            <img src="{{ url_for('static', filename='img/college-logo.svg') }}" alt="College Logo" width="52" height="52">
+            <div>
+              <h4 class="mb-0">Ready to Raise a Campus Issue?</h4>
+              <p class="text-muted small mb-0">Average initial review response within 24–48 working hours.</p>
+            </div>
+          </div>
+          <p class="text-muted small mb-4">
+            Every grievance submitted through this system is timestamped, logged directly into the official college database, and reviewed confidentially by the authorized Grievance Redressal Officer.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{{ url_for('login') }}" class="btn btn-brand">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Student Login
+            </a>
+            <a href="{{ url_for('track_complaint') }}" class="btn btn-outline-brand">
+              <i class="bi bi-search me-2"></i>Track Existing Complaint
+            </a>
+            <a href="{{ url_for('admin_login') }}" class="btn btn-light border fw-semibold">
+              <i class="bi bi-shield-lock me-2"></i>Admin Login
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

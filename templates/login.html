@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Student Login — {{ college_name }}{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="container">
+    <div class="row justify-content-center">
+      <div class="col-lg-9 col-xl-8">
+        <div class="auth-card row g-0 fade-in-up">
+          <div class="col-md-5 auth-side-panel">
+            <div>
+              <img src="{{ url_for('static', filename='img/college-logo.svg') }}" alt="{{ college_short }} Logo" width="54" height="54" class="mb-3">
+              <div class="small text-warning fw-bold text-uppercase mb-1">{{ college_name }}</div>
+              <h3 class="text-white mb-3">Student Portal Sign In</h3>
+              <p class="small text-white-50 mb-4">
+                Access your dashboard to submit new complaints, upload evidence, and track official updates from college administration.
+              </p>
+              <div class="p-3 rounded-3 small" style="background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.18);">
+                <div class="fw-semibold mb-1"><i class="bi bi-shield-lock me-1 text-info"></i>Admin-Managed Accounts</div>
+                Student accounts are created and maintained exclusively by the college administrator. Contact the Grievance Office if you have not received your login credentials.
+              </div>
+            </div>
+            <div class="pt-4 mt-4 border-top border-light border-opacity-25 small">
+              Are you an administrator?
+              <a href="{{ url_for('admin_login') }}" class="text-white fw-bold text-decoration-underline ms-1">Admin Login</a>
+            </div>
+          </div>
+
+          <div class="col-md-7 p-4 p-md-5">
+            <h4 class="mb-1">Welcome Back</h4>
+            <p class="text-muted small mb-4">Enter your Student ID and Password to continue.</p>
+
+            <form action="{{ url_for('login') }}" method="POST" class="needs-validation" novalidate>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="next" value="{{ next_url or '' }}">
+
+              <div class="mb-3">
+                <label for="studentIdInput" class="form-label">Student ID</label>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-person-badge"></i></span>
+                  <input
+                    type="text"
+                    class="form-control text-uppercase"
+                    id="studentIdInput"
+                    name="student_id"
+                    placeholder="e.g. 24uca101"
+                    value="{{ student_id or '' }}"
+                    required
+                    autofocus
+                  >
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <label for="studentPassword" class="form-label mb-0">Student Password</label>
+                  <a href="{{ url_for('forgot_password') }}" class="small fw-semibold text-primary">Forgot Password?</a>
+                </div>
+                <div class="input-group">
+                  <span class="input-group-text bg-light"><i class="bi bi-lock"></i></span>
+                  <input
+                    type="password"
+                    class="form-control"
+                    id="studentPassword"
+                    name="password"
+                    placeholder="Enter your password"
+                    required
+                  >
+                  <button class="btn btn-outline-secondary" type="button" data-toggle-password="studentPassword" aria-label="Show password">
+                    <i class="bi bi-eye"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div class="d-grid mt-4">
+                <button type="submit" class="btn btn-brand btn-lg">
+                  <i class="bi bi-box-arrow-in-right me-2"></i>Login
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
